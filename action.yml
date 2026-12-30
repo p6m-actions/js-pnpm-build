@@ -66,51 +66,34 @@ inputs:
     required: false
     default: "coverage"
 
-# Define the runs configuration
+# Define the runs configuration. Every bash step runs scripts/pnpm-build.sh, which reads its
+# inputs from INPUT_* environment variables; see docs/design/build.md.
 runs:
   using: "composite"
   steps:
     - name: Set Node Options
       shell: bash
-      run: export NODE_OPTIONS="${{ inputs.node-options }}"
+      env:
+        INPUT_NODE_OPTIONS: ${{ inputs.node-options }}
+      run: bash "${GITHUB_ACTION_PATH}/scripts/pnpm-build.sh" node-options
 
     - name: Lint
       if: inputs.run-lint == 'true'
       shell: bash
       working-directory: ${{ inputs.project-path }}
-      run: |
-        echo "::group::Running Lint"
-        echo "Running command: ${{ inputs.lint-command }} ${{ inputs.lint-args }}"
-
-        # Check if the lint script exists in package.json
-        if grep -q "\"lint\":" package.json; then
-          ${{ inputs.lint-command }} ${{ inputs.lint-args }} || {
-            echo "::error::Linting failed. Please check the logs above for errors."
-            exit 1
-          }
-        else
-          echo "No lint script found in package.json. Skipping linting."
-        fi
-        echo "::endgroup::"
+      env:
+        INPUT_LINT_COMMAND: ${{ inputs.lint-command }}
+        INPUT_LINT_ARGS: ${{ inputs.lint-args }}
+      run: bash "${GITHUB_ACTION_PATH}/scripts/pnpm-build.sh" lint
 
     - name: Test
       if: inputs.run-test == 'true'
       shell: bash
       working-directory: ${{ inputs.project-path }}
-      run: |
-        echo "::group::Running Tests"
-        echo "Running command: ${{ inputs.test-command }} ${{ inputs.test-args }}"
-
-        # Check if the test script exists in package.json
-        if grep -q "\"test\":" package.json; then
-          ${{ inputs.test-command }} ${{ inputs.test-args }} || {
-            echo "::error::Tests failed. Please check the logs above for errors."
-            exit 1
-          }
-        else
-          echo "No test script found in package.json. Skipping tests."
-        fi
-        echo "::endgroup::"
+      env:
+        INPUT_TEST_COMMAND: ${{ inputs.test-command }}
+        INPUT_TEST_ARGS: ${{ inputs.test-args }}
+      run: bash "${GITHUB_ACTION_PATH}/scripts/pnpm-build.sh" test
 
     - name: Archive code coverage results
       if: inputs.archive-coverage == 'true' && inputs.run-test == 'true'
@@ -123,39 +106,17 @@ runs:
       if: inputs.run-build == 'true'
       shell: bash
       working-directory: ${{ inputs.project-path }}
-      run: |
-        echo "::group::Running Build"
-        echo "Running command: ${{ inputs.build-command }} ${{ inputs.build-args }}"
-
-        # Check if the build script exists in package.json
-        if grep -q "\"build\":" package.json; then
-          ${{ inputs.build-command }} ${{ inputs.build-args }} || {
-            echo "::error::Build failed. Please check the logs above for errors."
-            exit 1
-          }
-        else
-          echo "No build script found in package.json. Skipping build."
-        fi
-        echo "::endgroup::"
+      env:
+        INPUT_BUILD_COMMAND: ${{ inputs.build-command }}
+        INPUT_BUILD_ARGS: ${{ inputs.build-args }}
+      run: bash "${GITHUB_ACTION_PATH}/scripts/pnpm-build.sh" build
 
     - name: List Built Applications
       if: inputs.run-build == 'true' && success()
       id: built-apps
       shell: bash
       working-directory: ${{ inputs.project-path }}
-      run: |
-        # This is a simple placeholder to list applications
-        # In real usage, you might need to adapt this to your project structure
-        echo "::group::Built Applications"
-        if command -v pnpm &> /dev/null && [ -f "package.json" ]; then
-          echo "pnpm project with package.json found"
-          if grep -q '"workspaces"' package.json; then
-            echo "Workspace project detected"
-            WORKSPACES=$(node -e "console.log(JSON.stringify(require('./package.json').workspaces || []))" | jq -r '.[]')
-            echo "Workspaces: $WORKSPACES"
-          fi
-        fi
-        echo "::endgroup::"
+      run: bash "${GITHUB_ACTION_PATH}/scripts/pnpm-build.sh" list
 
 # Define the branding for the action in the GitHub Marketplace
 branding:
